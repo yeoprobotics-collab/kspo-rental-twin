@@ -146,7 +146,7 @@ footer{border-top:2px solid var(--rule-strong);padding:16px 0 40px;font-size:13p
 
 <section aria-labelledby="s1">
   <div class="h"><span class="no">1</span><h2 id="s1">검토 조건</h2></div>
-  <p class="desc">값을 바꾸면 아래 판정과 그래프가 바로 다시 계산됩니다.</p>
+  <p class="desc">값을 바꾸면 아래 판정과 그래프가 바로 다시 계산됩니다. 기본값은 만석 공연과 같은 시각 다른 공연장(1만 명) 종료가 겹치는 주말 예시입니다.</p>
   <div class="split">
     <div class="form">
       <div class="row"><label for="aud">관객 수<small>최대 5,003석</small></label><input id="aud" type="number" min="0" max="5003" step="100" value="5003" inputmode="numeric"></div>
@@ -157,7 +157,7 @@ footer{border-top:2px solid var(--rule-strong);padding:16px 0 40px;font-size:13p
       <div class="row assume"><label for="occ">차 1대당 인원</label><input id="occ" type="number" min="1" max="5" step="0.1" value="2" inputmode="decimal"></div>
       <div class="row"><label for="aud2">같은 날 다른 공연장 관객 수<small>공연정보·대관정보로 확인</small></label><input id="aud2" type="number" min="0" max="20000" step="500" value="10000" inputmode="numeric"></div>
       <div class="row"><label for="end2">다른 공연 종료 시각</label><select id="end2"></select></div>
-      <p class="foot">가정값은 공연장 관람객 대상 조사가 없어 정한 값입니다. 참고로 서울시 평일 승용차 수단분담률은 27.8%(2023)입니다.</p>
+      <p class="foot">가정값은 공연 관람객의 교통수단 조사 자료가 없어 정한 값이며, 직접 바꿔 볼 수 있습니다. 참고로 서울시 평일 승용차 수단분담률은 27.8%(2023)입니다.</p>
     </div>
     <div>
       <div class="viewer" id="viewer" role="img" aria-label="SK핸드볼경기장 3D 모델과 객석 출입구 12곳">
@@ -235,7 +235,7 @@ footer{border-top:2px solid var(--rule-strong);padding:16px 0 40px;font-size:13p
       <dl class="src">
         <div><dt>공연장 실감형 콘텐츠</dt><dd>SK핸드볼경기장 GLB: 3D 화면, 출구 표지판 12곳 위치</dd></div>
         <div><dt>올림픽공원 입출차 정보</dt><dd>2024.7, 215,528건. 중복 21,895건과 5분 이하 주차를 빼고 10분 단위로 집계</dd></div>
-        <div><dt>주차장 혼잡도 정보</dt><dd>11개 구역 혼잡 이력 (운영 단계 확장)</dd></div>
+        <div><dt>주차장 혼잡도 정보</dt><dd>11개 구역 혼잡 이력 (운영 단계에서 구역별 분산 안내에 활용)</dd></div>
         <div><dt>영문 공연정보</dt><dd>실측 기록에서 공연일 구분</dd></div>
         <div><dt>대관 안내 평면도</dt><dd>좌석 5,003석, 건물 출입문 10곳</dd></div>
       </dl>
