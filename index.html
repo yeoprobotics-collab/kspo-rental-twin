@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공연 대관 사전 검토 디지털 트윈</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="description" content="공연 규모와 종료 시각을 넣으면 SK핸드볼경기장 3D 모델과 올림픽공원 실측 출차 기록으로 객석 퇴장과 주차장 출차 대기를 미리 계산하는 대관 검토 도구">
+<style>
+@font-face{font-family:"Pretendard Variable";font-weight:45 920;font-style:normal;font-display:swap;src:url(vendor/PretendardVariable.woff2) format("woff2-variations")}
+:root{
+  --paper:#ffffff; --sheet:#f4f5f7; --ink:#1e2124; --sub:#5b6168; --rule:#d5d8dc; --rule-strong:#1e2124;
+  --navy:#1b3a6b;
+  --ok:#1d5fbf; --warn:#a86400; --bad:#c8102e;
+  --exit:#00975a; --queue:#e3a21a;
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-feature-settings:"tnum";word-break:keep-all}
+.page{max-width:1180px;margin:0 auto;padding:0 24px}
+a{color:var(--navy)}
+
+/* 문서 머리 */
+.mast{border-bottom:2px solid var(--rule-strong);padding:28px 0 18px;display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:28px;align-items:end}
+.sum{border:2px solid currentColor;padding:12px 14px;color:var(--ink)}
+.sum.g-ok{color:var(--ok)}.sum.g-warn{color:var(--warn)}.sum.g-bad{color:var(--bad)}
+.sum .lbl{font-size:12.5px;font-weight:600;color:var(--sub)}
+.sum b{display:block;font-size:26px;font-weight:800;letter-spacing:.04em;line-height:1.2}
+.sum dl{margin:6px 0 0;display:grid;grid-template-columns:auto auto;gap:2px 10px;font-size:13.5px;color:var(--ink)}
+.sum dd{margin:0;text-align:right;font-weight:600}
+.sum a{display:inline-block;margin-top:6px;font-size:12.5px}
+.mast .kicker{font-size:13px;color:var(--sub);letter-spacing:.02em}
+.mast h1{font-size:clamp(26px,3.2vw,36px);font-weight:750;line-height:1.25;margin:6px 0 8px;letter-spacing:-.02em}
+.mast p{margin:0;color:var(--sub);max-width:62ch}
+.meta{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:14px;font-size:13px;color:var(--sub)}
+.meta b{color:var(--ink);font-weight:600;margin-right:6px}
+
+/* 번호가 붙은 절 */
+section{padding:30px 0;border-bottom:1px solid var(--rule)}
+section:last-of-type{border-bottom:0}
+.h{display:flex;align-items:baseline;gap:12px;margin:0 0 4px}
+.h .no{font-size:14px;font-weight:700;color:var(--navy);min-width:1.6em}
+.h h2{font-size:21px;font-weight:700;margin:0;letter-spacing:-.01em}
+.desc{margin:0 0 14px 2.35em;color:var(--sub);font-size:15px;max-width:70ch}
+
+/* 1. 조건 + 3D */
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:start}
+.form{border-top:1px solid var(--rule-strong)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--rule)}
+.row label{font-size:15px}
+.row label small{display:block;font-size:12.5px;color:var(--sub);margin-top:1px}
+.row.assume label::after{content:"가정값";margin-left:8px;font-size:11.5px;font-weight:600;color:var(--warn);border:1px solid currentColor;padding:0 5px;border-radius:2px;vertical-align:1px}
+input,select{width:100%;font:500 16px/1 inherit;font-family:inherit;height:40px;padding:0 10px;border:1px solid #9aa0a6;border-radius:2px;background:#fff;color:var(--ink);text-align:right}
+select{text-align:left}
+input:hover,select:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.form .foot{font-size:13px;color:var(--sub);margin:10px 0 0}
+
+.viewer{position:relative;aspect-ratio:4/3;background:#e9ebee;border:1px solid var(--rule)}
+.viewer canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--sub);font-size:14px}
+.cap{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--sub)}
+.cap .key{display:inline-flex;align-items:center;gap:6px}
+.cap .key i{width:10px;height:10px;border-radius:50%;background:var(--exit);display:inline-block}
+.btns{display:flex;gap:8px}
+button{font:600 14px/1 inherit;font-family:inherit;height:38px;padding:0 14px;border-radius:2px;border:1px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+button:hover{background:var(--sheet)}
+button.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+button.primary:hover{background:#142c52}
+
+/* 2. 판정 */
+.verdict{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:28px;align-items:start}
+.stamp{border:2px solid currentColor;padding:16px 18px;color:var(--ink)}
+.stamp.g-ok{color:var(--ok)}.stamp.g-warn{color:var(--warn)}.stamp.g-bad{color:var(--bad)}
+.stamp .lbl{font-size:13px;font-weight:600;color:var(--sub)}
+.stamp b{display:block;font-size:34px;font-weight:800;line-height:1.15;margin:2px 0 8px;letter-spacing:.04em}
+.stamp p{margin:0;color:var(--ink);font-size:14.5px}
+.meter{margin-top:14px;font-size:12.5px;color:var(--sub)}
+.bar{position:relative;height:10px;background:var(--sheet);border:1px solid var(--rule);margin:6px 0 4px}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
+.bar .lim{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--bad)}
+.bar .lim80{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--warn)}
+.scale{display:flex;justify-content:space-between}
+
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+thead th{font-size:13px;font-weight:600;color:var(--sub);border-bottom:1px solid var(--rule-strong)}
+td.n,th.n{text-align:right;white-space:nowrap}
+td.n{font-weight:600}
+td.note{font-size:13px;color:var(--sub)}
+.kvt td:first-child{width:38%}
+.recs{margin:16px 0 0;padding:0;list-style:none;border-top:1px solid var(--rule-strong)}
+.recs li{padding:9px 0 9px 22px;border-bottom:1px solid var(--rule);position:relative;font-size:15px}
+.recs li::before{content:"";position:absolute;left:4px;top:17px;width:8px;height:2px;background:var(--ink)}
+.recs-h{font-size:13px;font-weight:600;color:var(--sub);margin:18px 0 6px}
+
+.tag{font-weight:700}
+.tag.g-ok{color:var(--ok)}.tag.g-warn{color:var(--warn)}.tag.g-bad{color:var(--bad)}
+
+/* 3. 그래프 */
+.fig{position:relative;height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--sub);margin:10px 0 0 2.35em}
+.legend i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:-1px}
+.legend i.line{height:2px;vertical-align:3px}
+
+/* 5. 근거 */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+.two h3{font-size:16px;font-weight:700;margin:0 0 6px}
+.two p{margin:0 0 10px;font-size:15px}
+.fig.small{height:240px}
+dl.src{margin:0;border-top:1px solid var(--rule-strong)}
+dl.src div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px}
+dl.src dt{font-weight:600}
+dl.src dd{margin:0;color:var(--sub)}
+.method{font-size:13.5px;color:var(--sub);margin-top:12px}
+
+footer{border-top:2px solid var(--rule-strong);padding:16px 0 40px;font-size:13px;color:var(--sub)}
+
+@media (max-width:900px){.mast,.split,.verdict,.two{grid-template-columns:minmax(0,1fr)}.desc,.legend{margin-left:0}}
+@media (max-width:520px){.page{padding:0 16px}.scroll{overflow-x:auto}.scroll table{min-width:560px}.row{grid-template-columns:minmax(0,1fr) 120px}dl.src div{grid-template-columns:minmax(0,1fr)}table{font-size:14px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="mast">
+  <div>
+  <div class="kicker">2026년도 공공데이터 활용 경진대회 응모 시제품 · 활용 사례 분야</div>
+  <h1>공연 대관 사전 검토 디지털 트윈</h1>
+  <p>대관 신청서의 관객 수와 종료 시각을 넣으면, 기관이 개방한 3D 공연장과 올림픽공원 실측 출차 기록으로 객석 퇴장 시간과 주차장 출차 대기를 계산합니다. 대관 승인 전에 안전·교통 대책을 협의하기 위한 검토 도구입니다.</p>
+  <div class="meta">
+    <span><b>대상 공연장</b>SK핸드볼경기장(현 티켓링크 라이브 아레나), 5,003석</span>
+    <span><b>기준 데이터</b>올림픽공원 입출차 정보 2024.7 (215,528건)</span>
+    <span><b>출구 처리 한계</b>10분당 240대 (실측 추정)</span>
+  </div>
+  </div>
+  <aside class="sum" id="sumBox" aria-live="polite">
+    <div class="lbl">현재 조건의 판정</div>
+    <b id="sumGrade">-</b>
+    <dl><dt>최대 대기 차량</dt><dd id="sumBack">-</dd><dt>추가 대기 시간</dt><dd id="sumWait">-</dd><dt>객석 퇴장 완료</dt><dd id="sumEg">-</dd></dl>
+    <a href="#s2">판정 근거 보기</a>
+  </aside>
+</header>
+
+<section aria-labelledby="s1">
+  <div class="h"><span class="no">1</span><h2 id="s1">검토 조건</h2></div>
+  <p class="desc">값을 바꾸면 아래 판정과 그래프가 바로 다시 계산됩니다.</p>
+  <div class="split">
+    <div class="form">
+      <div class="row"><label for="aud">관객 수<small>최대 5,003석</small></label><input id="aud" type="number" min="0" max="5003" step="100" value="5003" inputmode="numeric"></div>
+      <div class="row"><label for="end">공연 종료 시각</label><select id="end"></select></div>
+      <div class="row"><label for="day">요일</label><select id="day"><option value="we">주말</option><option value="wd">평일</option></select></div>
+      <div class="row"><label for="rel">퇴장 몰림 정도<small>관객이 객석을 나서는 데 걸리는 시간</small></label><select id="rel"><option value="3">한꺼번에 (3분)</option><option value="8" selected>보통 (8분)</option><option value="15">나눠서 (15분)</option></select></div>
+      <div class="row assume"><label for="share">자가용 이용 비율 (%)</label><input id="share" type="number" min="0" max="100" value="20" inputmode="numeric"></div>
+      <div class="row assume"><label for="occ">차 1대당 인원</label><input id="occ" type="number" min="1" max="5" step="0.1" value="2" inputmode="decimal"></div>
+      <div class="row"><label for="aud2">같은 날 다른 공연장 관객 수<small>공연정보·대관정보로 확인</small></label><input id="aud2" type="number" min="0" max="20000" step="500" value="10000" inputmode="numeric"></div>
+      <div class="row"><label for="end2">다른 공연 종료 시각</label><select id="end2"></select></div>
+      <p class="foot">가정값은 공연장 관람객 대상 조사가 없어 정한 값입니다. 참고로 서울시 평일 승용차 수단분담률은 27.8%(2023)입니다.</p>
+    </div>
+    <div>
+      <div class="viewer" id="viewer" role="img" aria-label="SK핸드볼경기장 3D 모델과 객석 출입구 12곳">
+        <div class="load" id="load">3D 공연장 불러오는 중…</div>
+      </div>
+      <div class="cap">
+        <span class="key"><i></i>객석 출입구 12곳 (3D 안의 출구 표지판 위치) · 마우스로 돌려 보기</span>
+        <span class="btns"><button id="resetCam" type="button">시점 초기화</button><button id="play" class="primary" type="button">퇴장 재생</button></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="s2">
+  <div class="h"><span class="no">2</span><h2 id="s2">판정</h2></div>
+  <p class="desc">대기 차량 50대 이상이면 혼잡, 10분 수요가 처리 한계의 80% 이상이면 주의, 그 밖에는 원활로 봅니다.</p>
+  <div class="verdict">
+    <div>
+      <div class="stamp" id="stampBox" aria-live="polite">
+        <div class="lbl">교통 혼잡 등급</div>
+        <div class="grade" id="grade"><b>-</b></div>
+        <p id="reason"></p>
+        <div class="meter">10분 최대 출차 수요 / 처리 한계
+          <div class="bar"><div class="fill" id="meterFill"></div><div class="lim80" id="meter80"></div><div class="lim" id="meterLim"></div></div>
+          <div class="scale"><span>0</span><span id="meterTxt"></span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <table class="kvt">
+        <thead><tr><th>항목</th><th class="n">결과</th><th>설명</th></tr></thead>
+        <tbody>
+          <tr><td>객석 퇴장 완료</td><td class="n" id="o_egress">-</td><td class="note">관객 99%가 객석을 나서는 시간</td></tr>
+          <tr><td>출입구 한 곳 최대 대기 인원</td><td class="n" id="o_q">-</td><td class="note">출입구 12곳 중 가장 붐비는 곳</td></tr>
+          <tr><td>공연으로 늘어나는 출차</td><td class="n" id="o_cars">-</td><td class="note">관객 수 × 자가용 비율 ÷ 차 1대당 인원</td></tr>
+          <tr><td>10분 최대 출차 수요</td><td class="n" id="o_peak">-</td><td class="note">평소 출차 + 공연 출차</td></tr>
+          <tr><td>최대 대기 차량</td><td class="n" id="o_back">-</td><td class="note">처리 한계를 넘어 줄을 서는 차량</td></tr>
+          <tr><td>추가 대기 시간</td><td class="n" id="o_wait">-</td><td class="note">최대 대기 차량 ÷ 10분당 240대</td></tr>
+          <tr><td>대기 해소 시각</td><td class="n" id="o_clear">-</td><td class="note">줄이 모두 빠지는 10분 구간</td></tr>
+        </tbody>
+      </table>
+      <div class="recs-h">권고 대책</div>
+      <ul class="recs" id="rec"></ul>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="s3">
+  <div class="h"><span class="no">3</span><h2 id="s3">10분 단위 출차 수요</h2></div>
+  <p class="desc">막대는 10분 동안 나가려는 차량, 노란 선은 그 시점에 줄 서 있는 차량입니다. 빨간 선(10분당 240대)을 넘는 만큼 다음 10분으로 밀립니다.</p>
+  <div class="fig"><svg id="chart" role="img" aria-label="시간대별 출차 수요와 대기 차량 막대 그래프"></svg></div>
+  <div class="legend"><span><i style="background:#c5c9cf"></i>평소 출차 (공연 없는 날 평균)</span><span><i style="background:var(--ink)"></i>공연 출차</span><span><i class="line" style="background:var(--queue);height:3px"></i>줄 서 있는 차량</span><span><i class="line" style="background:var(--bad)"></i>처리 한계 240대</span></div>
+</section>
+
+<section aria-labelledby="s4">
+  <div class="h"><span class="no">4</span><h2 id="s4">대책별 효과</h2></div>
+  <p class="desc">지금 입력한 조건에 대책을 하나씩 적용한 결과입니다.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>대책</th><th class="n">10분 최대 수요</th><th class="n">최대 대기 차량</th><th class="n">추가 대기</th><th>등급</th></tr></thead>
+    <tbody id="scen"></tbody>
+  </table></div>
+</section>
+
+<section aria-labelledby="s5">
+  <div class="h"><span class="no">5</span><h2 id="s5">근거와 데이터</h2></div>
+  <div class="two" style="margin-top:12px">
+    <div>
+      <h3>출구가 실제로 한계에 닿은 날</h3>
+      <p>2024년 7월 21일(일) 공연 종료 직후, 출차가 10분당 230·243·217대로 30분 동안 이어지며 더 오르지 못했습니다. 전날 7월 20일(토)에도 245·229·203대에서 멈췄습니다. 이 높이를 현재 출구 처리 한계(10분당 약 240대)로 추정했습니다.</p>
+      <div class="fig small"><svg id="proof" role="img" aria-label="7월 21일 실측 출차와 공연 없는 주말 평균 비교"></svg></div>
+      <div class="legend" style="margin-left:0"><span><i style="background:var(--ink)"></i>7/21 실측 출차</span><span><i class="line" style="background:#9aa0a6"></i>공연 없는 주말 평균</span><span><i class="line" style="background:var(--bad)"></i>240대</span></div>
+    </div>
+    <div>
+      <h3>사용한 공공데이터 (한국체육산업개발)</h3>
+      <dl class="src">
+        <div><dt>공연장 실감형 콘텐츠</dt><dd>SK핸드볼경기장 GLB: 3D 화면, 출구 표지판 12곳 위치</dd></div>
+        <div><dt>올림픽공원 입출차 정보</dt><dd>2024.7, 215,528건. 중복 21,895건과 5분 이하 주차를 빼고 10분 단위로 집계</dd></div>
+        <div><dt>주차장 혼잡도 정보</dt><dd>11개 구역 혼잡 이력 (운영 단계 확장)</dd></div>
+        <div><dt>영문 공연정보</dt><dd>실측 기록에서 공연일 구분</dd></div>
+        <div><dt>대관 안내 평면도</dt><dd>좌석 5,003석, 건물 출입문 10곳</dd></div>
+      </dl>
+      <p class="method">퇴장 계산: 상층 객석 출입구 8곳(폭 2.4m), 플로어 출입구 4곳(폭 3.0m), 유효 폭 1m당 초당 1.3명이 나가는 수리적 퇴장 모델. 출차 시간 분포는 7/21 실측 출차 패턴을 공연 종료 시각에 맞춰 적용. 처리 한계 240대는 실측 출차가 더 오르지 못한 구간에서 추정한 값입니다.</p>
+    </div>
+  </div>
+</section>
+
+<footer>기관 개방 공공데이터만으로 계산하며 개인정보를 쓰지 않습니다. 서버 없이 브라우저에서 계산하는 정적 웹페이지입니다.</footer>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script src="vendor/meshopt_decoder.js"></script>
+<script>
+{
+const K={"slots":["18:00","18:10","18:20","18:30","18:40","18:50","19:00","19:10","19:20","19:30","19:40","19:50","20:00","20:10","20:20","20:30","20:40","20:50","21:00","21:10","21:20","21:30","21:40","21:50","22:00","22:10","22:20","22:30","22:40","22:50","23:00","23:10","23:20","23:30","23:40","23:50"],"baseWeekday":[50.9,62.5,45.5,35.4,31.0,36.5,42.0,58.1,50.4,37.0,34.0,41.5,55.8,74.0,54.4,41.4,39.2,53.5,70.8,95.8,64.3,44.1,42.2,52.3,76.4,76.9,49.5,15.8,9.2,8.2,6.1,4.4,3.1,3.1,2.4,2.7],"baseWeekend":[61.8,47.8,36.0,36.8,43.8,56.5,51.5,59.5,46.2,46.8,37.0,35.8,71.2,54.8,54.2,53.0,41.5,37.2,45.8,57.0,30.5,24.8,29.2,34.8,43.5,24.0,13.0,9.8,7.0,15.2,6.2,3.2,3.2,3.0,2.5,3.2],"kernel":[0.0,0.1349,0.2599,0.281,0.2595,0.0647],"e721":[47,60,45,56,149,137,74,70,62,71,90,86,49,146,230,243,217,81,56,70,35,34,66,83,48,55,31,29,19,18,22,11,19,16,26,18]};
+const CAP=240, SEATS=5003, UP=2714;
+const EX=[[-32.1,6.0,-14.3],[-10.4,6.1,-29.9],[14.5,6.2,-29.6],[35.5,6.3,-13.3],[35.0,6.2,14.7],[13.5,6.0,30.3],[-11.1,6.0,30.0],[-32.4,6.2,13.8],[-17.3,2.0,-19.7],[20.6,2.1,-19.5],[20.4,2.0,20.1],[-17.7,1.9,19.8]];
+const C={ink:'#1e2124',sub:'#5b6168',rule:'#d5d8dc',base:'#c5c9cf',queue:'#e3a21a',bad:'#c8102e',warn:'#a86400',line:'#9aa0a6'};
+const $=id=>document.getElementById(id);
+const endSel=$('end'), end2Sel=$('end2');
+K.slots.forEach((s,i)=>{if(i>=6&&i<=24){endSel.add(new Option(s,i));end2Sel.add(new Option(s,i))}});
+endSel.value=K.slots.indexOf('21:00'); end2Sel.value=K.slots.indexOf('21:00');
+const fmt=n=>Math.round(n).toLocaleString('ko-KR');
+const waitTxt=r=>r.maxb<1?'없음':'약 '+Math.round(r.wait)+'분';
+
+function egress(aud,relMin){
+  const up=aud*UP/SEATS, fl=aud-up, dt=5, T=720;
+  const ex=[]; for(let i=0;i<8;i++)ex.push([up/8,2.4]); for(let i=0;i<4;i++)ex.push([fl/4,3.0]);
+  let clear=0,maxq=0;
+  for(const [n,w] of ex){
+    const cap=1.3*(w-0.3)*dt; let q=0,done=0,tw=0;
+    const half=relMin*60/2; let norm=0; const rel=[];
+    for(let i=0;i<T;i++){const t=i*dt; const r=Math.max(0,1-Math.abs(t-half)/half); rel.push(r); norm+=r}
+    for(let i=0;i<T;i++){q+=rel[i]/norm*n; const f=Math.min(q,cap); q-=f; done+=f; if(q>maxq)maxq=q; if(done>=n*0.99&&!tw){tw=(i+1)*dt/60}}
+    clear=Math.max(clear,tw||T*dt/60);
+  }
+  return {clear,maxq};
+}
+function demand(p){
+  const base=(p.day==='we'?K.baseWeekend:K.baseWeekday).slice(), show=new Array(base.length).fill(0);
+  const add=(cars,at)=>{for(let j=0;j<K.kernel.length;j++){const i=at+j; if(i<show.length)show[i]+=cars*K.kernel[j]}};
+  const c1=p.aud*p.share/p.occ, c2=p.aud2*p.share/p.occ;
+  const late=p.late||0;
+  add(c1*(1-late),p.end); add(c1*late,p.end+3);
+  add(c2,p.end2);
+  let q=0,back=[],maxb=0,clearIdx=-1;
+  for(let i=0;i<base.length;i++){q+=base[i]+show[i]; const s=Math.min(q,CAP); q-=s; back.push(q); if(q>maxb)maxb=q; if(q<1&&maxb>0&&clearIdx<0&&i>p.end)clearIdx=i}
+  const tot=base.map((b,i)=>b+show[i]);
+  return {base,show,back,peak:Math.max(...tot),maxb,wait:maxb/CAP*10,cars:c1+c2,clearIdx};
+}
+function grade(r){return r.maxb>=50?['혼잡','g-bad']:r.peak>=CAP*0.8?['주의','g-warn']:['원활','g-ok']}
+function reason(r,g){
+  if(g[0]==='혼잡')return `최대 대기 차량 ${fmt(r.maxb)}대가 혼잡 기준(50대)을 넘습니다. 10분 최대 수요는 처리 한계의 ${(r.peak/CAP).toFixed(1)}배입니다.`;
+  if(g[0]==='주의')return `10분 최대 수요 ${fmt(r.peak)}대가 처리 한계의 80%(192대)를 넘지만, 대기 차량은 ${fmt(r.maxb)}대로 혼잡 기준 아래입니다.`;
+  return `10분 최대 수요 ${fmt(r.peak)}대로 처리 한계의 80%(192대) 아래입니다.`;
+}
+function read(){return{aud:Math.min(SEATS,+$('aud').value||0),end:+endSel.value,day:$('day').value,rel:+$('rel').value,share:(+$('share').value||0)/100,occ:Math.max(1,+$('occ').value||2),aud2:+$('aud2').value||0,end2:+end2Sel.value}}
+let last;
+function update(){
+  const p=read(), e=egress(p.aud,p.rel), r=demand(p), g=grade(r); last={p,r};
+  $('stampBox').className='stamp '+g[1]; $('grade').querySelector('b').textContent=g[0];
+  $('reason').textContent=reason(r,g);
+  $('sumBox').className='sum '+g[1]; $('sumGrade').textContent=g[0]; $('sumBack').textContent=fmt(r.maxb)+'대'; $('sumWait').textContent=waitTxt(r); $('sumEg').textContent=e.clear.toFixed(1)+'분';
+  const mx=Math.max(CAP*2,r.peak*1.1);
+  $('meterFill').style.width=Math.min(100,r.peak/mx*100)+'%';
+  $('meterLim').style.left=(CAP/mx*100)+'%'; $('meter80').style.left=(CAP*0.8/mx*100)+'%';
+  $('meterTxt').textContent=`${fmt(r.peak)}대 / 240대`;
+  $('o_egress').textContent=e.clear.toFixed(1)+'분';
+  $('o_q').textContent=fmt(e.maxq)+'명';
+  $('o_cars').textContent=fmt(r.cars)+'대';
+  $('o_peak').textContent=fmt(r.peak)+'대';
+  $('o_back').textContent=fmt(r.maxb)+'대';
+  $('o_wait').textContent=waitTxt(r);
+  $('o_clear').textContent=r.clearIdx>=0?K.slots[r.clearIdx]:(r.maxb<1?'대기 없음':'23:50 이후');
+  const rec=[];
+  if(e.maxq>100)rec.push('객석 출입구에 대기 인원이 몰림: 구역별 순차 퇴장 안내방송');
+  if(r.maxb>=50)rec.push('출차 대기 발생: 늦은 출차 할인, 대중교통 안내 문자, 임시 출구 개방 협의');
+  if(Math.abs(p.end-p.end2)<3&&p.aud2>0)rec.push('다른 공연과 종료 시각이 30분 안에 겹침: 종료 시각 조정 협의');
+  if(r.peak>=CAP*0.8&&r.maxb<50)rec.push('처리 한계의 80% 이상: 출구 안내 인력 사전 배치');
+  if(!rec.length)rec.push('특별 대책 없이 운영 가능한 수준');
+  $('rec').innerHTML=rec.map(t=>'<li>'+t+'</li>').join('');
+  drawChart(); scen(p);
+}
+function scen(p){
+  const rows=[['대책 없음',p],['늦은 출차 혜택 (관객 차량 30%가 30분 늦게)',{...p,late:0.3}],['다른 공연 종료 30분 늦추기',{...p,end2:p.end2+3}],['대중교통 전환 (자가용 비율 25% 감소)',{...p,share:p.share*0.75}],['세 가지 모두 적용',{...p,late:0.3,end2:p.end2+3,share:p.share*0.75}]];
+  $('scen').innerHTML=rows.map(([n,q])=>{const r=demand(q),g=grade(r);return `<tr><td>${n}</td><td class="n">${fmt(r.peak)}대</td><td class="n">${fmt(r.maxb)}대</td><td class="n">${waitTxt(r)}</td><td><span class="tag ${g[1]}">${g[0]}</span></td></tr>`}).join('');
+}
+function drawBars(svg,series,opt){
+  const W=svg.clientWidth,H=svg.clientHeight; if(!W)return;
+  const pad={l:44,r:8,t:14,b:28}, n=series[0].length, iw=W-pad.l-pad.r, ih=H-pad.t-pad.b;
+  const mx=Math.max(opt.max||0,...series.flat())*1.1;
+  const y=v=>pad.t+ih-v/mx*ih, bw=iw/n;
+  const tick=mx>600?200:100;
+  let s='';
+  for(let t=0;t<mx;t+=tick) s+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${y(t)}" y2="${y(t)}" stroke="${t?C.rule:C.ink}" stroke-width="1"/><text x="${pad.l-8}" y="${y(t)+4}" text-anchor="end" font-size="12" fill="${C.sub}">${t}</text>`;
+  s+=`<text x="${pad.l-8}" y="${pad.t-2}" text-anchor="end" font-size="11" fill="${C.sub}">대</text>`;
+  s+=opt.body(y,bw,pad);
+  const step=W<560?6:3;
+  K.slots.forEach((t,i)=>{if(i%step===0)s+=`<text x="${pad.l+i*bw+bw/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="${C.sub}">${t}</text>`});
+  svg.innerHTML=s;
+}
+function drawChart(){
+  if(!last)return; const {r,p}=last, svg=$('chart');
+  drawBars(svg,[r.base.map((b,i)=>b+r.show[i]),r.back],{max:CAP,body:(y,bw,pad)=>{
+    let s='';
+    r.base.forEach((b,i)=>{const x=pad.l+i*bw+1,w=Math.max(1,bw-2);
+      s+=`<rect x="${x}" y="${y(b)}" width="${w}" height="${y(0)-y(b)}" fill="${C.base}"/>`;
+      s+=`<rect x="${x}" y="${y(b+r.show[i])}" width="${w}" height="${y(b)-y(b+r.show[i])}" fill="${C.ink}"/>`;
+    });
+    const qp=r.back.map((v,i)=>[pad.l+i*bw+bw/2,y(v)]);
+    s+=`<polyline fill="none" stroke="${C.queue}" stroke-width="3" stroke-linejoin="round" points="${qp.map(p=>p.join(',')).join(' ')}"/>`;
+    qp.forEach((pt,i)=>{if(r.back[i]>0.5)s+=`<circle cx="${pt[0]}" cy="${pt[1]}" r="3.5" fill="#fff" stroke="${C.queue}" stroke-width="2"/>`});
+    {const im=r.back.indexOf(Math.max(...r.back)); if(r.maxb>=1)s+=`<text x="${qp[im][0]+8}" y="${qp[im][1]-6}" font-size="12" font-weight="600" fill="#8a5a00">대기 ${fmt(r.maxb)}대</text>`;}
+    s+=`<line x1="${pad.l}" x2="${pad.l+bw*r.base.length}" y1="${y(CAP)}" y2="${y(CAP)}" stroke="${C.bad}" stroke-width="2"/>`;
+    s+=`<text x="${pad.l+bw*r.base.length}" y="${y(CAP)-6}" text-anchor="end" font-size="12" font-weight="600" fill="${C.bad}">처리 한계 240대</text>`;
+    const ex=pad.l+p.end*bw;
+    s+=`<line x1="${ex}" x2="${ex}" y1="${pad.t}" y2="${y(0)}" stroke="${C.sub}" stroke-dasharray="3 3"/><text x="${ex+4}" y="${pad.t+10}" font-size="12" fill="${C.sub}">공연 종료 ${K.slots[p.end]}</text>`;
+    return s;}});
+}
+function drawProof(){
+  const svg=$('proof'); drawBars(svg,[K.e721,K.baseWeekend],{max:260,body:(y,bw,pad)=>{
+    let s='';
+    K.e721.forEach((v,i)=>{s+=`<rect x="${pad.l+i*bw+1}" y="${y(v)}" width="${Math.max(1,bw-2)}" height="${y(0)-y(v)}" fill="${C.ink}"/>`});
+    s+=`<polyline fill="none" stroke="${C.line}" stroke-width="2.5" points="${K.baseWeekend.map((v,i)=>(pad.l+i*bw+bw/2)+','+y(v)).join(' ')}"/>`;
+    s+=`<line x1="${pad.l}" x2="${pad.l+bw*K.e721.length}" y1="${y(CAP)}" y2="${y(CAP)}" stroke="${C.bad}" stroke-width="2" stroke-dasharray="5 4"/>`;
+    return s;}});
+}
+['aud','end','day','rel','share','occ','aud2','end2'].forEach(id=>$(id).addEventListener('input',update));
+const ro=new ResizeObserver(()=>{drawChart();drawProof()}); ro.observe($('chart')); ro.observe($('proof'));
+update(); drawProof();
+
+/* ---- 3D ---- */
+const box=$('viewer');
+if(window.THREE){
+  const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio)); box.prepend(renderer.domElement);
+  const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(45,1,0.5,1000);
+  scene.background=new THREE.Color(0xe9ebee);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x5a5f66,1.0)); const sun=new THREE.DirectionalLight(0xffffff,0.75); sun.position.set(40,80,30); scene.add(sun);
+  const ctl=new THREE.OrbitControls(cam,renderer.domElement); ctl.enableDamping=true; ctl.target.set(1.5,3,0);
+  const home=()=>{cam.position.set(70,62,78); ctl.target.set(1.5,3,0); ctl.update()}; home(); $('resetCam').onclick=home;
+  const mk=new THREE.MeshBasicMaterial({color:0x00975a});
+  EX.forEach(([x,y,z])=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),mk); m.position.set(x,y+1.2,z); scene.add(m)});
+  const N=360, pos=new Float32Array(N*3), tgt=[], start=[];
+  for(let i=0;i<N;i++){const a=Math.random()*Math.PI*2, r=0.72+Math.random()*0.26, x=Math.cos(a)*33*r+1.5, z=Math.sin(a)*30*r, y=1+ (r-0.72)/0.26*8;
+    start.push([x,y,z]); let best=0,bd=1e9; EX.forEach((e,k)=>{const d=(e[0]-x)**2+(e[2]-z)**2+(e[1]-y)**2*4; if(d<bd){bd=d;best=k}}); tgt.push(EX[best]); pos.set([x,y,z],i*3)}
+  const pg=new THREE.BufferGeometry(); pg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:0x1b3a6b,size:0.9})); pts.visible=false; scene.add(pts);
+  let t0=-1; const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('play').onclick=()=>{pts.visible=true; t0=performance.now(); if(still){for(let i=0;i<N;i++)pos.set(tgt[i],i*3); pg.attributes.position.needsUpdate=true}};
+  const loader=new THREE.GLTFLoader(); if(window.MeshoptDecoder)loader.setMeshoptDecoder(MeshoptDecoder);
+  const fail=()=>{$('load').textContent='3D 파일을 불러오지 못했습니다'};
+  loader.load('arena.glb',g=>{g.scene.traverse(o=>{if(o.isMesh){o.material.side=THREE.DoubleSide}}); scene.add(g.scene); $('load').remove(); window.__arenaLoaded=true},
+    x=>{if(x.total){$('load').textContent='3D 공연장 불러오는 중… '+Math.round(x.loaded/x.total*100)+'%'}},fail);
+  const size=()=>{const w=box.clientWidth,h=box.clientHeight; renderer.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix()};
+  new ResizeObserver(size).observe(box); size();
+  const loop=now=>{requestAnimationFrame(loop); ctl.update();
+    if(t0>0&&!still){const k=Math.min(1,(now-t0)/6000); for(let i=0;i<N;i++){const ki=Math.max(0,Math.min(1,(k*1.4-(i%7)*0.05))); const s=start[i],e=tgt[i]; pos[i*3]=s[0]+(e[0]-s[0])*ki; pos[i*3+1]=s[1]+(e[1]+1.2-s[1])*ki; pos[i*3+2]=s[2]+(e[2]-s[2])*ki} pg.attributes.position.needsUpdate=true}
+    renderer.render(scene,cam)};
+  requestAnimationFrame(loop);
+} else { $('load').textContent='3D 라이브러리를 불러오지 못했습니다'; }
+}
+</script>
+</body>
+</html>
