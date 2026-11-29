@@ -392,7 +392,7 @@ if(window.THREE){
   const loader=new THREE.GLTFLoader(); if(window.MeshoptDecoder)loader.setMeshoptDecoder(MeshoptDecoder);
   const fail=()=>{$('load').textContent='3D 파일을 불러오지 못했습니다'};
   loader.load('arena.glb',g=>{g.scene.traverse(o=>{if(o.isMesh){o.material.side=THREE.DoubleSide}}); scene.add(g.scene); $('load').remove(); window.__arenaLoaded=true},
-    x=>{if(x.total){$('load').textContent='3D 공연장 불러오는 중… '+Math.round(x.loaded/x.total*100)+'%'}},fail);
+    x=>{const el=$('load'); if(el)el.textContent='3D 공연장 불러오는 중… '+(x.loaded/1048576).toFixed(1)+'MB'},fail);
   const size=()=>{const w=box.clientWidth,h=box.clientHeight; renderer.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix()};
   new ResizeObserver(size).observe(box); size();
   const loop=now=>{requestAnimationFrame(loop); ctl.update();
